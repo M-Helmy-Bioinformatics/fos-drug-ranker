@@ -1,0 +1,16 @@
+meta_data column,description
+AMP_Date,Date of cDNA amplification
+exposure,"mouse environment. 4hr,5hr, A>C | A>A. 4hr and 5hr animals were exposed to a novel environment for 15 min and returned to the homecage for either 4 hr or 5 hr prior to sacrifice. A>C and A>A animals were placed in environment A for 15 min returned to the Homecage for 4hrs and then placed in either environment C (A>C) or environment A (A>A) for 15 minutes, returned to the homecage for 1hr and sacrificed."
+Strain,mouse strain (C57Bl6)
+gender,mouse sex (Female)
+age,age of mouse at sac
+PROX1,"PROX stain in FACS (P = PROX1+, N = PROX1-)"
+CTIP2,"CTIP2 stain in FACS (C = CTIP2+, N= CTIP2-)"
+FOS,"FOS stain in FACS (F = FOS+, N= FOS-)"
+ARC,"ARC stain in FACS (A = FOS+, N= FOS-)"
+Context1,"The first context in the mouse condition, A"
+Context2,"The second context in the mouse condition, either none, A or C"
+unalignable,number of reads not aligned
+alignable,number of reads aligned
+multimap,number of reads mapped to multiple locations
+totalreads,total reads 

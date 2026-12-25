@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "fos-drug-ranker"
+type: software
+version: 0.1.0
+date-released: "2026-12-14"
+license: MIT
+authors:
+  - family-names: "Hassan"
+    given-names: "Mohamed Helmy"
+abstract: >
+  Candidate hypothesis-generation tool ranking small-molecule transcriptional
+  profiles (SigCom LINCS L1000) against a mouse dentate granule FOS+ vs
+  FOS- single-nucleus RNA-seq signature (GSE98679) and testing memory-drug
+  enrichment with within-drug-class permutation testing.
+keywords:
+  - transcriptomics
+  - drug repurposing
+  - immediate early genes
+  - FOS
+  - LINCS L1000
+  - memory

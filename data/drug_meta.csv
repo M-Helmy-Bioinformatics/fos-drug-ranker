@@ -1,0 +1,56 @@
+drug,drug_class,memory
+gallopamil,L-type calcium channel blocker,False
+SKF-91488,histamine N-methyltransferase inhibitor,False
+SM-21,sigma receptor antagonist,False
+EX-527,SIRT inhibitor,False
+clotrimazole,cytochrome P450 inhibitor,False
+TWS-119,glycogen synthase kinase inhibitor,False
+flutrimazole,sterol demethylase inhibitor,False
+ponatinib,Bcr-Abl kinase inhibitor,False
+bufexamac,cyclooxygenase inhibitor,False
+sisomicin,protein synthesis inhibitor,False
+AG-14361,PARP inhibitor,False
+SCH-900776,CHK inhibitor,False
+BMS-182874,endothelin receptor antagonist,False
+merimepodib,inosine monophosphate dehydrogenase inhibitor,False
+bimatoprost,prostanoid receptor agonist,False
+azaperone,dopamine receptor antagonist,False
+hexamethonium,cholinergic receptor antagonist,False
+GW-7647,PPAR receptor agonist,False
+pemetrexed,dihydrofolate reductase inhibitor,False
+tracazolate,GABA receptor modulator,False
+PD-0325901,MEK inhibitor,False
+dioscin,apoptosis stimulant,False
+sulfasalazine,cyclooxygenase inhibitor,False
+JTE-013,lysophospholipid receptor antagonist,False
+lisuride,dopamine receptor agonist,False
+tosufloxacin,bacterial DNA gyrase inhibitor,False
+promazine,dopamine receptor antagonist,False
+DR-2313,PARP inhibitor,False
+tecastemizole,histamine receptor antagonist,False
+nonoxynol-9,membrane integrity inhibitor,False
+trimethadione,oxazolidine antiepileptic,False
+loracarbef,bacterial cell wall synthesis inhibitor,False
+tretinoin,retinoid receptor agonist,False
+SIB-1553A,acetylcholine receptor agonist,False
+dacomitinib,EGFR inhibitor,False
+voxtalisib,mTOR inhibitor,False
+fisetin,Aurora kinase inhibitor,False
+oxybutynin,acetylcholine receptor antagonist,False
+finasteride,5 alpha reductase inhibitor,False
+saxagliptin,dipeptidyl peptidase inhibitor,False
+xamoterol,adrenergic receptor agonist,False
+BX-795,IKK inhibitor,False
+salmeterol,adrenergic receptor agonist,False
+piketoprofen,cyclooxygenase inhibitor,False
+homoveratrylamine,monoamine oxidase inhibitor,False
+abacavir,nucleoside reverse transcriptase inhibitor,False
+bosutinib,Abl kinase inhibitor,False
+danoprevir,HCV inhibitor,False
+lomustine,DNA synthesis inhibitor,False
+gatifloxacin,bacterial DNA gyrase inhibitor,False
+coumarin,vitamin K antagonist,False
+tropicamide,acetylcholine receptor antagonist,False
+haloperidol,dopamine receptor antagonist,False
+tylosin,protein synthesis inhibitor,False
+GS-39783,GABA receptor modulator,False

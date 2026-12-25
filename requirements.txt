@@ -1,0 +1,14 @@
+streamlit
+pandas
+numpy
+scipy
+pyarrow
+pytest
+plotly
+shap
+scikit-learn
+fastapi
+uvicorn[standard]
+fastapi
+uvicorn
+pydantic

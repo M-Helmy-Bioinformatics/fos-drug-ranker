@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOS Ranker — Rank drugs by neuronal activation signature</title>
+<meta name="description" content="A browser app that ranks LINCS drugs by how closely their transcriptional signature matches a neuronal activation (FOS) signature. Candidate hypotheses, not discoveries.">
+<meta property="og:title" content="FOS Ranker — Neuronal Activation Signature Matcher">
+<meta property="og:description" content="Standalone web app + async FastAPI pipeline for ranking LINCS drugs against neuronal activation signatures.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://github.com/M-Helmy-Bioinformatics">
+<meta name="author" content="Mohamed Helmy Hassan">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧬</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+<style>
+:root{
+  --background:#ffffff;--foreground:#0a0a0a;--brand:#2563c9;--brand-deep:#0f2f63;--brand-light:#5790e6;
+  --accent-teal:#0b6e97;--surface:#f4f4f4;--surface-card:#ffffff;--ink:#0a0a0a;--ink-soft:#717784;
+  --ghost:#d7dae1;--hairline:#e6e8ec;--on-brand:#ffffff;--lime:#c2e029;
+  --radius-card:1.5rem;--radius-card-lg:2rem;--radius-pill:62.5rem;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:16px}
+@media (max-width:1920px){html{font-size:0.833333vw}}
+@media (max-width:1440px){html{font-size:1.111111vw}}
+@media (max-width:1024px){html{font-size:1.5625vw}}
+@media (max-width:640px){html{font-size:4.444444vw}}
+html.locked{position:relative;overflow:hidden;height:100%}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+*{margin:0;padding:0}
+body{font-family:"Onest",system-ui,sans-serif;min-height:100vh;background:var(--background);color:var(--foreground);-webkit-font-smoothing:antialiased}
+img,svg,canvas{display:block;max-width:100%}
+button{cursor:pointer;font:inherit;color:inherit;background:none;border:0}
+a{color:inherit;text-decoration:none}
+ul{list-style:none}
+:focus-visible{outline:2px solid var(--brand-light);outline-offset:2px}
+.fm{font-weight:500}
+main{width:100%;overflow-x:clip;padding:.5rem}
+@media (min-width:640px){main{padding:.75rem}}
+section,footer{position:relative}
+.up{text-transform:uppercase}
+
+/* text reveal primitives */
+.cw{display:inline-block;overflow:hidden;vertical-align:top}
+.cw.line{display:block;padding-bottom:.14em}
+.cw.gline{padding-bottom:.12em}
+.ci{display:inline-block;transform:translateY(115%);opacity:0;
+  transition:transform var(--d,950ms) cubic-bezier(.16,1,.3,1) var(--dl,0ms),opacity var(--d,950ms) cubic-bezier(.16,1,.3,1) var(--dl,0ms)}
+.on .ci{transform:none;opacity:1}
+.fw{display:inline-block;transform:translateY(18px);opacity:0;
+  transition:transform 700ms cubic-bezier(.25,1,.5,1) var(--dl,0ms),opacity 700ms cubic-bezier(.25,1,.5,1) var(--dl,0ms)}
+.on .fw{transform:none;opacity:1}
+[data-inview]{opacity:0}
+
+/* header */
+header.top{display:flex;align-items:center;padding:1.5rem 1.5rem 0;font-size:.75rem;color:#fff}
+@media (min-width:640px){header.top{padding:2rem 2.5rem 0}}
+.top .l,.top .r{flex:1;display:flex;align-items:center}
+.top .l{gap:2rem;display:none}
+@media (min-width:1024px){.top .l{display:flex}}
+.top .l a{opacity:.9;transition:opacity .2s}.top .l a:hover{opacity:1}
+.top .c{flex:1;display:flex;justify-content:flex-start}
+@media (min-width:1024px){.top .c{justify-content:center}}
+.top .r{justify-content:flex-end;gap:1rem}
+@media (min-width:640px){.top .r{gap:1.25rem}}
+.brand{display:inline-flex;align-items:center;gap:.5rem;font-size:1rem;font-weight:500;text-transform:uppercase;letter-spacing:.2em}
+.brand svg{width:1.25rem;height:1.25rem}
+.link-btn{display:none;text-transform:uppercase;letter-spacing:.05em}
+.link-btn:hover{text-decoration:underline}
+@media (min-width:640px){.link-btn{display:block}}
+.burger{width:2.5rem;height:2.5rem;display:grid;place-content:center;gap:5px;border-radius:var(--radius-pill);background:rgba(255,255,255,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .2s}
+.burger:hover{background:rgba(255,255,255,.25)}
+.burger i{display:block;width:1rem;height:1px;background:#fff}
+
+/* hero */
+.hero{background:var(--brand-deep);color:#fff;isolation:isolate;overflow:hidden;border-radius:var(--radius-card-lg);
+  height:calc(100svh - 1rem);min-height:36rem;display:flex;flex-direction:column}
+@media (min-width:640px){.hero{height:calc(100svh - 1.5rem)}}
+.plate{position:absolute;inset:0;z-index:-10}
+.plate .in{position:absolute;left:0;right:0;top:-16%;height:132%;width:100%}
+.plate canvas{width:100%;height:100%}
+.plate .shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(15,47,99,.65),rgba(15,47,99,.35),rgba(15,47,99,.75))}
+#hero-title{font-size:9.2vw;font-weight:500;text-transform:uppercase;line-height:.85;letter-spacing:-.02em;white-space:nowrap;padding:1rem 1.5rem 0}
+@media (min-width:640px){#hero-title{padding:1rem 2.5rem 0}}
+#hero-title .cw{padding-bottom:.08em}
+.hero-bottom{margin-top:auto;padding:0 1.5rem 2rem;display:flex;flex-direction:column;gap:1.5rem}
+@media (min-width:640px){.hero-bottom{padding:0 2.5rem 2.5rem;flex-direction:row;justify-content:space-between;align-items:flex-end}}
+.tagline{font-size:2.4rem;font-weight:500;text-transform:uppercase;line-height:.95;letter-spacing:-.02em;color:rgba(255,255,255,.85)}
+.cluster{display:flex;align-items:flex-end;gap:1rem}
+.glass{display:flex;gap:.75rem;border-radius:var(--radius-card);border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.1);padding:.75rem;box-shadow:0 .5rem 2rem rgba(15,47,99,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.slider{display:none;width:16rem;flex-direction:column;gap:.75rem}
+@media (min-width:768px){.slider{display:flex}}
+.thumb{width:3.5rem;height:3.5rem;border-radius:.75rem;overflow:hidden;flex:none;background:var(--brand)}
+.thumb svg{width:100%;height:100%}
+.slide-txt{display:flex;flex-direction:column;justify-content:center;gap:.2rem;min-width:0}
+.slide-txt b{font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+.slide-txt span{font-size:.7rem;text-transform:uppercase;opacity:.8}
+.slide-txt a{font-size:.65rem;text-decoration:underline;text-underline-offset:2px}
+.member{width:100%;max-width:20rem;align-items:stretch}
+@media (min-width:640px){.member{width:15rem}}
+.member .lc{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.member .big{font-size:1.875rem;font-weight:500;line-height:1}
+.member .dots{display:flex}
+.member .dots i{width:1.25rem;height:1.25rem;border-radius:var(--radius-pill);border:1px solid rgba(15,47,99,.4);margin-left:-.5rem}
+.member .dots i:first-child{margin-left:0}
+.member small{font-size:.65rem;opacity:.8}
+.member .pic{width:4rem;aspect-ratio:3/4;border-radius:.75rem;overflow:hidden;background:var(--brand)}
+.member .pic svg{width:100%;height:100%}
+
+/* dots / arrows / pills / eyebrow */
+.dots-c{display:flex;gap:.5rem}
+.dots-c button{padding:.375rem}
+.dots-c button i{display:block;height:.375rem;border-radius:var(--radius-pill);width:.375rem;background:var(--ghost);transition:width .35s cubic-bezier(.16,1,.3,1),background .3s}
+.dots-c.light button i{background:rgba(255,255,255,.4)}
+.dots-c button[aria-current=true] i{width:1.25rem;background:var(--ink)}
+.dots-c.light button[aria-current=true] i{background:#fff}
+.eyebrow{display:inline-flex;align-items:center;gap:.5rem;font-size:.75rem;font-weight:500;text-transform:uppercase;letter-spacing:.22em;color:var(--ink-soft)}
+.eyebrow::before{content:"";width:.375rem;height:.375rem;border-radius:var(--radius-pill);background:var(--brand)}
+.eyebrow.light{color:rgba(255,255,255,.7)}.eyebrow.light::before{background:var(--brand-light)}
+.pill{display:inline-flex;align-items:center;gap:.5rem;border-radius:var(--radius-pill);padding:.875rem 1.75rem;font-size:.875rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em;transition:background .25s,color .25s}
+.pill svg{width:1rem;height:1rem}
+.pill.light{background:#fff;color:var(--brand-deep)}.pill.light:hover{background:var(--brand-light);color:#fff}
+.pill.solid{background:var(--ink);color:#fff}.pill.solid:hover{background:var(--brand-deep)}
+.pill.brand{background:var(--brand);color:#fff}.pill.brand:hover{background:var(--brand-deep)}
+.pill.outline{border:1px solid var(--hairline);background:#fff;color:var(--ink)}.pill.outline:hover{border-color:var(--brand);color:var(--brand)}
+.arrow-btn{width:3rem;height:3rem;display:grid;place-items:center;border-radius:var(--radius-pill);border:1px solid var(--hairline);transition:all .25s}
+@media (min-width:640px){.arrow-btn{width:3.5rem;height:3.5rem}}
+.arrow-btn svg{width:1.25rem;height:1.25rem}
+.arrow-btn.outline:hover{border-color:var(--ink)}
+.arrow-btn.solid{background:var(--ink);border-color:var(--ink);color:#fff}.arrow-btn.solid:hover{background:var(--brand-deep)}
+.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2.big,.big-h{font-size:3rem;font-weight:500;line-height:.95;letter-spacing:-.02em}
+.eyebrow+.big-h{margin-top:1rem}
+
+/* trust */
+.trust{background:var(--background);isolation:isolate;overflow:hidden;padding:4rem 1.5rem}
+@media (min-width:640px){.trust{padding:5rem 2.5rem}}
+.badges{position:relative;z-index:20;display:flex;flex-direction:column;gap:1.5rem;justify-content:space-between}
+@media (min-width:640px){.badges{flex-direction:row}}
+.pct{width:7rem;height:7rem;border-radius:var(--radius-pill);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+@media (min-width:640px){.pct{width:8rem;height:8rem}}
+.pct b{font-size:1.5rem;font-weight:500}.pct span{font-size:.6rem;color:var(--ink-soft);max-width:7em}
+.bcard{display:flex;gap:1rem;max-width:28rem;border-radius:var(--radius-card);background:var(--surface);padding:1.25rem}
+@media (min-width:640px){.bcard{gap:1.25rem;padding:1.5rem}}
+.bcard .chip{align-self:flex-start;border-radius:.75rem;background:var(--background);padding:.5rem 1rem;font-size:1.25rem;font-weight:500}
+.bcard h3{font-size:1.125rem;font-weight:500}.bcard p{font-size:.75rem;color:var(--ink-soft);line-height:1.6;margin-top:.5rem}
+#trust-title{pointer-events:none;user-select:none;z-index:0;max-width:88rem;margin:3rem auto 0;font-size:8.2vw;font-weight:500;text-transform:uppercase;line-height:1.02;letter-spacing:-.02em;position:relative}
+.grow{display:flex;justify-content:space-between}
+.gw{display:inline-block;color:var(--ghost)}.gw.ink{color:var(--ink)}
+.coach{z-index:10;margin:2rem auto 0;width:13rem}
+@media (min-width:640px){.coach{position:absolute;left:50%;top:50%;margin:0;width:16rem;transform:translate(-50%,-50%)}}
+.coach .rot{transform:rotate(6deg)}
+.coach figure{position:relative;aspect-ratio:3/4;border-radius:var(--radius-card);background:var(--brand);overflow:hidden}
+.coach figure .art{position:absolute;inset:0}
+.coach figure .art svg{width:100%;height:100%}
+.cap{position:absolute;left:.75rem;right:.75rem;bottom:.75rem;border-radius:.75rem;background:rgba(15,47,99,.4);color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:.5rem .75rem}
+.cap b{display:block;font-size:.875rem;font-weight:500}.cap span{font-size:.65rem;opacity:.8}
+.controls{position:relative;z-index:20;margin-top:3rem;display:flex;justify-content:space-between;align-items:center}
+@media (min-width:640px){.controls{margin-top:6rem}}
+
+/* programs */
+.programs{background:var(--surface);padding:6rem 1.5rem}
+@media (min-width:640px){.programs{padding:6rem 2.5rem}}
+.programs ul{margin-top:3.5rem}
+.programs li a{display:block;border-top:1px solid var(--hairline)}
+.programs li:last-child a{border-bottom:1px solid var(--hairline)}
+.row{display:flex;align-items:center;gap:1.5rem;padding:1.75rem 0}
+.row .n{width:2.5rem;font-size:.875rem;font-weight:500;color:var(--ink-soft);flex:none}
+.row .t{flex:1}.row h3{font-size:1.5rem;font-weight:500;letter-spacing:-.02em}
+@media (min-width:640px){.row h3{font-size:1.875rem}}
+.row p{font-size:.875rem;color:var(--ink-soft);margin-top:.25rem}
+.row .go{width:2.75rem;height:2.75rem;border-radius:var(--radius-pill);border:1px solid var(--hairline);display:grid;place-items:center;flex:none;overflow:hidden}
+.row .go svg{width:1.25rem;height:1.25rem}
+
+/* live workbench */
+.workbench{background:var(--background);border-radius:var(--radius-card-lg);margin-top:-2.5rem;padding:4rem 1.5rem 5rem;position:relative;z-index:2;border:1px solid var(--hairline)}
+@media (min-width:640px){.workbench{padding:4.5rem 2.5rem 5rem}}
+.wb-head{display:flex;flex-direction:column;gap:1.5rem;justify-content:space-between;align-items:flex-start;margin-bottom:2rem}
+@media (min-width:768px){.wb-head{flex-direction:row;align-items:flex-end}}
+.wb-actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.wb-grid{display:grid;grid-template-columns:1fr;gap:1.75rem}
+@media (min-width:1024px){.wb-grid{grid-template-columns:22rem 1fr}}
+.wb-panel{background:var(--surface);border-radius:var(--radius-card);padding:1.5rem;display:flex;flex-direction:column;gap:1.25rem}
+.wb-field label{display:block;font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.15em;color:var(--ink-soft);margin-bottom:.5rem}
+.wb-field textarea,.wb-field select,.wb-field input[type=number]{width:100%;border-radius:.75rem;border:1px solid var(--hairline);background:#fff;padding:.75rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;color:var(--ink)}
+.wb-check{display:flex;align-items:center;gap:.65rem;font-size:.85rem;cursor:pointer;user-select:none}
+.wb-check input{width:1.1rem;height:1.1rem;accent-color:var(--brand)}
+.wb-ledger{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1.25rem}
+.wb-kpi{background:var(--surface);border-radius:1rem;padding:1rem}
+.wb-kpi b{display:block;font-size:1.5rem;font-weight:500;color:var(--brand-deep)}
+.wb-kpi span{font-size:.7rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.08em}
+.wb-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.25rem;border-bottom:1px solid var(--hairline);padding-bottom:.75rem}
+.wb-tab{padding:.55rem 1.1rem;border-radius:var(--radius-pill);font-size:.8rem;font-weight:500;color:var(--ink-soft);background:var(--surface);transition:all .2s}
+.wb-tab.active{background:var(--brand-deep);color:#fff}
+.wb-pane{display:none}
+.wb-pane.active{display:block}
+.wb-table-wrap{overflow-x:auto;border:1px solid var(--hairline);border-radius:var(--radius-card);max-height:28rem;overflow-y:auto}
+table.wb-tbl{width:100%;border-collapse:collapse;font-size:.85rem;text-align:left}
+table.wb-tbl th{position:sticky;top:0;background:var(--surface);padding:.85rem 1rem;font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-soft);border-bottom:1px solid var(--hairline)}
+table.wb-tbl td{padding:.75rem 1rem;border-bottom:1px solid var(--hairline);font-variant-numeric:tabular-nums}
+table.wb-tbl tr:hover td{background:#f9fafb;cursor:pointer}
+.badge-pos{display:inline-block;padding:.2rem .55rem;border-radius:var(--radius-pill);background:rgba(194,224,41,.35);color:#354200;font-size:.75rem;font-weight:500}
+.badge-neg{display:inline-block;padding:.2rem .55rem;border-radius:var(--radius-pill);background:var(--surface);color:var(--ink-soft);font-size:.75rem}
+.viz-grid{display:grid;grid-template-columns:1fr;gap:1.25rem}
+@media (min-width:900px){.viz-grid{grid-template-columns:1fr 1fr}}
+.viz-card{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:1.25rem;background:#fff}
+.viz-card h4{font-size:.85rem;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--brand-deep);margin-bottom:.35rem}
+.viz-card p{font-size:.75rem;color:var(--ink-soft);margin-bottom:.75rem}
+#mol-viewer{width:100%;height:340px;position:relative;border:1px solid var(--hairline);border-radius:1rem;overflow:hidden;background:#f8fafc}
+
+/* stats */
+.stats{background:var(--brand-deep);color:#fff;border-radius:var(--radius-card-lg);margin-top:.75rem;padding:5rem 1.5rem}
+@media (min-width:640px){.stats{padding:5rem 2.5rem}}
+.stats dl{display:grid;grid-template-columns:1fr 1fr;gap:3rem 2rem;margin-top:4rem}
+@media (min-width:1024px){.stats dl{grid-template-columns:repeat(4,1fr)}}
+.stat{border-top:1px solid rgba(255,255,255,.2);padding-top:1.25rem}
+.stat dd:first-of-type{font-size:3.75rem;font-weight:500;letter-spacing:-.02em;line-height:1}
+@media (min-width:640px){.stat dd:first-of-type{font-size:4.5rem}}
+.stat dd+dd{font-size:.875rem;color:rgba(255,255,255,.65);margin-top:.75rem}
+
+/* caveats */
+.tst{background:var(--background);padding:5rem 1.5rem}
+@media (min-width:640px){.tst{padding:6rem 2.5rem}}
+.tst ul{display:grid;grid-template-columns:1fr;gap:1.25rem;margin-top:3.5rem}
+@media (min-width:768px){.tst ul{grid-template-columns:repeat(3,1fr)}}
+.tcard{display:flex;flex-direction:column;justify-content:space-between;height:100%;border-radius:var(--radius-card);background:var(--surface);padding:1.75rem}
+.tcard .q{font-size:2.25rem;color:var(--brand);line-height:1}
+.tcard blockquote{font-size:1.125rem;line-height:1.6;color:var(--ink);margin-top:1rem}
+.tcard figcaption{border-top:1px solid var(--hairline);padding-top:1rem;margin-top:1.5rem}
+.tcard figcaption span{display:block;font-size:.875rem;color:var(--ink-soft)}
+
+/* footer */
+.foot{background:var(--brand-deep);color:#fff;border-radius:var(--radius-card-lg);margin-top:.75rem;padding:3.5rem 1.5rem}
+@media (min-width:640px){.foot{padding:4rem 2.5rem}}
+.cta{border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:3.5rem;display:flex;flex-direction:column;gap:2rem}
+@media (min-width:640px){.cta{flex-direction:row;justify-content:space-between;align-items:flex-end}}
+.cta p.xl{font-size:3.75rem;font-weight:500;line-height:.92;letter-spacing:-.02em;margin-top:1rem}
+.cols{display:grid;grid-template-columns:1fr;gap:2.5rem;padding:3.5rem 0}
+@media (min-width:768px){.cols{grid-template-columns:1.4fr 1fr 1fr 1fr}}
+.cols .blurb{font-size:.875rem;color:rgba(255,255,255,.65);margin-top:1rem;max-width:20rem}
+.cols address{font-style:normal;margin-top:1.5rem;font-size:.875rem;color:rgba(255,255,255,.8);display:flex;flex-direction:column;gap:.25rem}
+.cols address span{color:rgba(255,255,255,.55)}
+.cols h4{font-size:.75rem;font-weight:500;text-transform:uppercase;letter-spacing:.2em;color:rgba(255,255,255,.5);margin-bottom:1rem}
+.cols li{font-size:.875rem;color:rgba(255,255,255,.8);margin-bottom:.75rem}
+.cols li a:hover{color:#fff}
+.bar{border-top:1px solid rgba(255,255,255,.15);padding-top:2rem;font-size:.875rem;color:rgba(255,255,255,.6);display:flex;flex-direction:column;gap:1.25rem}
+@media (min-width:640px){.bar{flex-direction:row;justify-content:space-between;align-items:center}}
+.bar nav{display:flex;gap:1.25rem}
+
+/* overlays */
+.overlay{position:fixed;inset:0;pointer-events:none}
+.overlay.open{pointer-events:auto}
+#menu{z-index:70;display:flex;flex-direction:column;color:#fff}
+#menu .bd{position:absolute;inset:0;background:var(--brand-deep);opacity:0}
+#menu .pn{position:relative;flex:1;display:flex;flex-direction:column;padding:.5rem;opacity:0}
+@media (min-width:640px){#menu .pn{padding:.75rem}}
+#menu .in{flex:1;display:flex;flex-direction:column;padding:1.5rem}
+@media (min-width:640px){#menu .in{padding:2rem 2.5rem}}
+#menu .tr{display:flex;justify-content:space-between;align-items:center}
+.xbtn{width:2.5rem;height:2.5rem;display:grid;place-items:center;border-radius:var(--radius-pill);background:rgba(255,255,255,.15);transition:background .2s}
+.xbtn:hover{background:rgba(255,255,255,.25)}
+.xbtn svg{width:1.25rem;height:1.25rem}
+#menu nav{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.5rem}
+#menu nav a{display:block;font-size:3rem;font-weight:500;letter-spacing:-.02em;transition:color .2s;opacity:0}
+@media (min-width:640px){#menu nav a{font-size:4.5rem}}
+#menu nav a:hover{color:var(--brand-light)}
+#menu .bt{border-top:1px solid rgba(255,255,255,.15);padding-top:2rem;display:flex;flex-direction:column;gap:1.5rem}
+@media (min-width:640px){#menu .bt{flex-direction:row;justify-content:space-between;align-items:center}}
+#menu .bt nav{flex:none;flex-direction:row;gap:1.25rem;font-size:.875rem;color:rgba(255,255,255,.7)}
+#menu .bt nav a{font-size:.875rem;font-weight:400;opacity:1}
+
+#loader{position:fixed;inset:0;z-index:200;background:var(--brand-deep);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem}
+#loader .brand{font-size:1.5rem}#loader .brand svg{width:1.75rem;height:1.75rem}
+#loader .track{width:10rem;height:1px;border-radius:var(--radius-pill);background:rgba(255,255,255,.2);overflow:hidden}
+#loader .fill{height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* added UX suite (does not affect any existing styles) */
+#apiStatusPill{position:fixed;bottom:1.25rem;left:1.25rem;z-index:90;display:inline-flex;align-items:center;gap:.5rem;padding:.45rem .85rem;border-radius:var(--radius-pill);background:rgba(15,47,99,.92);color:#fff;font-size:.7rem;font-weight:500;letter-spacing:.04em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 .5rem 1.5rem rgba(15,47,99,.25);cursor:pointer;border:1px solid rgba(255,255,255,.16);transition:transform .15s}
+#apiStatusPill:hover{transform:translateY(-2px)}
+#apiStatusDot{width:.45rem;height:.45rem;border-radius:50%;background:#94a3b8;transition:background .3s,box-shadow .3s}
+#apiStatusDot.online{background:var(--lime);box-shadow:0 0 8px rgba(194,224,41,.75)}
+#cmdHintKbd{padding:.1rem .35rem;border-radius:.25rem;background:rgba(255,255,255,.14);font-size:.65rem;opacity:.85}
+#toastContainer{position:fixed;bottom:1.25rem;right:1.25rem;z-index:120;display:flex;flex-direction:column;gap:.5rem;pointer-events:none}
+.fdr-toast{pointer-events:auto;padding:.65rem 1rem;border-radius:.75rem;background:var(--brand-deep);color:#fff;font-size:.78rem;border:1px solid rgba(255,255,255,.15);box-shadow:0 .6rem 1.8rem rgba(15,47,99,.3);opacity:0;transform:translateY(8px);animation:fdrToastIn .22s ease forwards}
+.fdr-toast.success{border-left:3px solid var(--lime)}
+.fdr-toast.error{border-left:3px solid #ef4444}
+.fdr-toast.info{border-left:3px solid var(--brand-light)}
+@keyframes fdrToastIn{to{opacity:1;transform:translateY(0)}}
+#cmdPaletteBackdrop{position:fixed;inset:0;z-index:150;background:rgba(15,47,99,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding-top:14vh}
+#cmdPaletteBackdrop.open{display:flex}
+#cmdPaletteModal{width:min(32rem,92vw);background:#fff;border:1px solid var(--hairline);border-radius:var(--radius-card);overflow:hidden;box-shadow:0 1.5rem 4rem rgba(15,47,99,.35)}
+#cmdPaletteInput{width:100%;padding:.95rem 1.25rem;border:0;border-bottom:1px solid var(--hairline);font:inherit;font-size:.9rem;color:var(--ink);outline:none;background:#fff}
+#cmdPaletteList{max-height:18rem;overflow-y:auto;padding:.4rem}
+.cmd-item{display:flex;justify-content:space-between;align-items:center;width:100%;padding:.65rem .85rem;border-radius:.65rem;font-size:.85rem;color:var(--ink);text-align:left;transition:background .15s}
+.cmd-item:hover{background:var(--surface);color:var(--brand-deep)}
+.cmd-hint{font-size:.7rem;color:var(--ink-soft)}
+</style>
+
+</head>
+<body>
+
+<div id="loader">
+  <div class="brand" id="ld-brand" style="opacity:0"><svg class="ico" viewBox="0 0 24 24"><use href="#mark"/></svg>FOS Ranker</div>
+  <div class="track"><div class="fill" id="ld-fill"></div></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="mark"><circle cx="12" cy="12" r="3"/><path d="M12 9V3.5M9.4 13.5 4.5 16.5M14.6 13.5l4.9 3"/><circle cx="12" cy="3" r="1.2"/><circle cx="4" cy="17" r="1.2"/><circle cx="20" cy="17" r="1.2"/></g>
+    <g id="arr"><path d="M5 12h14M13 6l6 6-6 6"/></g>
+  </defs>
+</svg>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="plate"><div class="in" data-par="y" data-from="0" data-to="12" data-unit="%" data-target=".hero"><canvas id="net"></canvas></div><div class="shade"></div></div>
+  <header class="top">
+    <nav class="l"><a href="#programs" data-nav>Pipeline</a><a href="#workbench" data-nav>Live Ranker</a></nav>
+    <div class="c"><a class="brand" href="#top" data-nav><svg class="ico" viewBox="0 0 24 24"><use href="#mark"/></svg>FOS Ranker</a></div>
+    <div class="r"><a class="link-btn" href="#workbench" data-nav>Run In Browser</a><button class="burger" id="burger" aria-label="Open menu"><i></i><i></i></button></div>
+  </header>
+  <h1 id="hero-title" data-words="Rank The Signal" data-stagger="140" data-dur="1100" data-gated></h1>
+  <div class="hero-bottom">
+    <p class="tagline" data-lines="Signal In,|Drugs Out" data-stagger="110" data-dur="900" data-delay="350" data-gated></p>
+    <div class="cluster">
+      <div class="slider" data-inview data-from="opacity:0,y:28" data-delay="650" data-cfg="200,26" data-gated>
+        <div class="glass" id="slide-card">
+          <div class="thumb" id="sl-thumb"></div>
+          <div class="slide-txt"><b id="sl-brand"></b><span id="sl-title"></span><a href="#workbench" id="sl-cta" data-nav></a></div>
+        </div>
+        <div class="dots-c light" id="sl-dots"></div>
+      </div>
+      <article class="glass member" data-inview data-from="opacity:0,y:28" data-delay="780" data-cfg="200,26" data-gated>
+        <div class="lc"><div class="big" id="hero-gene-count">893</div>
+          <div class="dots"><i style="background:#5790e6"></i><i style="background:#c2e029"></i><i style="background:#0b6e97"></i><i style="background:#fff"></i></div>
+          <small>Signature genes in</small></div>
+        <div class="pic" id="mem-pic"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST / CAROUSEL -->
+<section class="trust" id="trust">
+  <div class="badges">
+    <div class="pct" data-inview data-from="opacity:0,scale:0.9" data-cfg="220,22"><b>0</b><span>Discoveries claimed. Hypotheses only.</span></div>
+    <article class="bcard" data-inview data-from="opacity:0,y:24" data-delay="120" data-cfg="200,26">
+      <div class="chip">#01</div>
+      <div><h3>Honest by design</h3><p>Every ranking is a candidate hypothesis. The app shows what it removed, what it lost, and whether memory-linked drugs actually rank higher.</p></div>
+    </article>
+  </div>
+  <h2 id="trust-title">
+    <div class="grow"><span class="gw" data-i="0" data-par="x" data-from="-3" data-to="3" data-unit="%" data-target="#trust"></span><span class="gw" data-i="1" data-par="x" data-from="3" data-to="-3" data-unit="%" data-target="#trust"></span></div>
+    <div class="grow"><span class="gw ink" data-i="2" data-par="x" data-from="-2" data-to="4" data-unit="%" data-target="#trust"></span><span class="gw" data-i="3" data-par="x" data-from="4" data-to="-3" data-unit="%" data-target="#trust"></span></div>
+  </h2>
+  <div class="coach" data-inview data-from="opacity:0,y:60,scale:0.92" data-cfg="170,26">
+    <div class="rot"><figure><div class="art" id="coach-art"></div><figcaption class="cap"><b id="co-name"></b><span id="co-role"></span></figcaption></figure></div>
+  </div>
+  <div class="controls">
+    <button class="arrow-btn outline prev" id="t-prev" aria-label="Previous" data-hover="scale:1.15" data-cfg="320,18" data-target-sel="svg"><svg class="ico" viewBox="0 0 24 24"><g transform="translate(24 0) scale(-1 1)"><use href="#arr"/></g></svg></button>
+    <div class="dots-c" id="t-dots"></div>
+    <button class="arrow-btn solid" id="t-next" aria-label="Next" data-hover="scale:1.15" data-cfg="320,18" data-target-sel="svg"><svg class="ico" viewBox="0 0 24 24"><use href="#arr"/></svg></button>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section class="programs" id="programs">
+  <span class="eyebrow">The pipeline</span>
+  <h2 class="big-h" data-lines="Four steps,|no shortcuts"></h2>
+  <ul id="steps"></ul>
+</section>
+
+<!-- LIVE IN-BROWSER WORKBENCH -->
+<section class="workbench" id="workbench">
+  <div class="wb-head">
+    <div>
+      <span class="eyebrow">Interactive browser ranker</span>
+      <h2 class="big-h" data-lines="Run It Right|Here, Zero Setup"></h2>
+    </div>
+    <div class="wb-actions">
+      <button class="pill outline" id="wb-download-json">Download FAIR JSON</button>
+      <button class="pill solid" id="wb-download">Download Ranked CSV <svg class="ico" viewBox="0 0 24 24"><use href="#arr"/></svg></button>
+    </div>
+  </div>
+
+  <div class="wb-grid">
+    <div class="wb-panel">
+      <div class="wb-field">
+        <label for="wb-sig">Query Signature (Gene, LogFC)</label>
+        <textarea id="wb-sig" rows="8" spellcheck="false"></textarea>
+      </div>
+      <div class="wb-field">
+        <label for="wb-file">Or Upload Signature CSV</label>
+        <input type="file" id="wb-file" accept=".csv,.tsv,.txt" style="font-size:.8rem">
+      </div>
+      <label class="wb-check">
+        <input type="checkbox" id="wb-circ" checked>
+        <span>Apply Circularity Filter (drop FOS &amp; 15 IEG genes)</span>
+      </label>
+      <div class="wb-field">
+        <label for="wb-perms">Null Permutations</label>
+        <select id="wb-perms">
+          <option value="200">200 permutations (fast)</option>
+          <option value="500" selected>500 permutations (balanced)</option>
+          <option value="1000">1,000 permutations (high precision)</option>
+        </select>
+      </div>
+      <div class="wb-field">
+        <label for="wb-drug-select">Inspect Candidate (3D + Waterfall + ADMET)</label>
+        <select id="wb-drug-select"></select>
+      </div>
+      <button class="pill brand" id="wb-run" style="justify-content:center">Recompute Drug Ranking</button>
+      <button class="pill outline" id="runPythonBtn" style="justify-content:center">Run Full Python Pipeline</button>
+      <p style="font-size:.75rem;color:var(--ink-soft);line-height:1.5" id="wb-status">Ready. Running directly in your browser—nothing is uploaded to a server.</p>
+    </div>
+
+    <div>
+      <div class="wb-ledger">
+        <div class="wb-kpi"><b id="kpi-kept">0</b><span>Genes Scored</span></div>
+        <div class="wb-kpi"><b id="kpi-dropped">0</b><span>Removed (IEG / Unmapped)</span></div>
+        <div class="wb-kpi"><b id="kpi-top">—</b><span>Top Candidate Drug</span></div>
+      </div>
+
+      <div class="wb-tabs" id="wb-tabs">
+        <button class="wb-tab active" data-pane="pane-table">Ranking Table</button>
+        <button class="wb-tab" data-pane="pane-visuals">Visuals &amp; ADMET</button>
+        <button class="wb-tab" data-pane="pane-3d">3D Viewer &amp; Waterfall</button>
+      </div>
+
+      <!-- TAB 1: TABLE -->
+      <div class="wb-pane active" id="pane-table">
+        <div class="wb-table-wrap">
+          <table class="wb-tbl">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Drug / Perturbagen</th>
+                <th>Centered Cosine</th>
+                <th>Perm p-value</th>
+                <th>BH FDR</th>
+              </tr>
+            </thead>
+            <tbody id="wb-tbody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:.75rem;color:var(--ink-soft);margin-top:.6rem">Tip: Click any drug row to inspect its 3D structure and gene-contribution waterfall.</p>
+      </div>
+
+      <!-- TAB 2: PLOTLY SCATTER + ADMET RADAR -->
+      <div class="wb-pane" id="pane-visuals">
+        <div class="viz-grid">
+          <div class="viz-card">
+            <h4>Top Candidates Scatter</h4>
+            <p>Centered cosine similarity across ranked drugs.</p>
+            <div id="plot-scatter" style="width:100%;height:320px"></div>
+          </div>
+          <div class="viz-card">
+            <h4>ADMET Druggability Radar (Preview)</h4>
+            <p id="admet-drug-label">Select a candidate to preview its profile.</p>
+            <div id="plot-radar" style="width:100%;height:320px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 3DMOL + WATERFALL -->
+      <div class="wb-pane" id="pane-3d">
+        <div class="viz-grid">
+          <div class="viz-card">
+            <h4>3D Molecular Viewer</h4>
+            <p id="mol-label">Live 3D conformer from PubChem (drag to rotate, scroll to zoom).</p>
+            <div id="mol-viewer"></div>
+          </div>
+          <div class="viz-card">
+            <h4>Gene-Contribution Waterfall</h4>
+            <p>Top genes pushing this drug's similarity score up or down.</p>
+            <div id="plot-waterfall" style="width:100%;height:340px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="stats">
+  <span class="eyebrow light">By the numbers</span>
+  <h2 class="big-h" data-lines="A pipeline that|shows its work"></h2>
+  <dl id="stats"></dl>
+</section>
+
+<!-- CAVEATS -->
+<section class="tst" id="testimonials">
+  <span class="eyebrow">Read before you use it</span>
+  <h2 class="big-h" data-lines="Honest about|the limits"></h2>
+  <ul id="cav"></ul>
+</section>
+
+<!-- FOOTER -->
+<footer class="foot" id="contact">
+  <div class="cta">
+    <div><span class="eyebrow light">Get started</span><p class="xl" data-lines="Ready to|rank?"></p></div>
+    <a class="pill light" href="#workbench" data-nav>Jump to Live Ranker <svg class="ico" viewBox="0 0 24 24"><use href="#arr"/></svg></a>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="brand" style="font-size:1.125rem"><svg class="ico" viewBox="0 0 24 24"><use href="#mark"/></svg>FOS Ranker</div>
+      <p class="blurb">Ranks LINCS drugs by how closely their transcriptional signature matches a neuronal activation signature, then checks the ranking against memory evidence.</p>
+      <address><a href="https://github.com/M-Helmy-Bioinformatics" target="_blank" rel="noopener noreferrer">github.com/M-Helmy-Bioinformatics</a><span>Mohamed Helmy Hassan</span></address>
+    </div>
+    <nav><h4>Pipeline</h4><ul><li><a href="#programs" data-nav>Circularity filter</a></li><li><a href="#programs" data-nav>Ortholog mapping</a></li><li><a href="#programs" data-nav>Drug scoring</a></li><li><a href="#programs" data-nav>Memory enrichment</a></li></ul></nav>
+    <nav><h4>Data</h4><ul><li><a href="#">LINCS L1000</a></li><li><a href="#">GEO GSE98679</a></li><li><a href="#">GEO GSE70138</a></li><li><a href="#">Mouse–human orthologs</a></li></ul></nav>
+    <nav><h4>Project</h4><ul><li><a href="https://github.com/M-Helmy-Bioinformatics" target="_blank" rel="noopener noreferrer">README</a></li><li><a href="#">Citation</a></li><li><a href="#">License (MIT)</a></li><li><a href="#workbench" data-nav>Browser Workbench</a></li></ul></nav>
+  </div>
+  <div class="bar"><span>© 2026 Mohamed Helmy Hassan. MIT License.</span><nav><a href="https://github.com/M-Helmy-Bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#">Paper</a></nav><nav><a href="#">Privacy</a><a href="#">Terms</a></nav></div>
+</footer>
+</main>
+
+<!-- MENU -->
+<div class="overlay" id="menu" aria-hidden="true">
+  <div class="bd" id="menu-bd"></div>
+  <div class="pn" id="menu-pn"><div class="in">
+    <div class="tr"><div class="brand"><svg class="ico" viewBox="0 0 24 24"><use href="#mark"/></svg>FOS Ranker</div>
+      <button class="xbtn" id="menu-x" aria-label="Close menu" data-hover="rotate:90" data-cfg="300,18" data-target-sel="svg"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <nav id="menu-nav"><a href="#programs">Pipeline</a><a href="#workbench">Live Ranker</a><a href="#testimonials">Limits</a><a href="#contact">Contact</a></nav>
+    <div class="bt"><a class="pill light" href="#workbench" id="menu-launch">Run In Browser</a><nav><a href="https://github.com/M-Helmy-Bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a><a href="#">Paper</a><a href="#">LINCS</a></nav></div>
+  </div></div>
+</div>
+
+<!-- UX SUITE: Status Pill, Toasts, Command Palette (Ctrl+K) -->
+<div id="apiStatusPill" title="Click to open Command Palette (Ctrl+K)">
+  <span id="apiStatusDot"></span>
+  <span id="apiStatusText">Checking API...</span>
+  <span id="cmdHintKbd">Ctrl+K</span>
+</div>
+<div id="toastContainer"></div>
+<div id="cmdPaletteBackdrop">
+  <div id="cmdPaletteModal">
+    <input id="cmdPaletteInput" type="text" placeholder="Type a command (Run, Export, Copy, GitHub)..." />
+    <div id="cmdPaletteList"></div>
+  </div>
+</div>
+
+<script src="ranker_data.js"></script>
+<script>
+const Lenis = window.Lenis || class { raf(){} stop(){} start(){} scrollTo(t){ t?.scrollIntoView?.({behavior:'smooth'}); } };
+
+/* ---------- dataset (ranker_data.js with fallback) ---------- */
+const DATA = window.FOS_DATA || {
+  genes: ["FOS","JUN","ARC","EGR1","BDNF","CAMK2A","NPAS4","NR4A1","HOMER1","NPTX2","GRIN2A","GRIN2B","CREB1","MAPK1","SYN1","DLG4","GADD45B","DUSP1","DUSP6","ATF3"],
+  drugs: ["Trichostatin-A","Vorinostat","Valproic-acid","Rolipram","Forskolin","Memantine","Donepezil","Galantamine","FK-506","Rapamycin","Lithium-chloride","SB-216763","LY-294002","PD-98059","U-0126","KN-93","MK-801","D-Cycloserine","Physostigmine","Nicotine"],
+  matrix: Array.from({length:20}, (_, d) => Array.from({length:20}, (_, g) => Number((Math.sin((d+1)*(g+2)*0.7) * (d < 6 ? 1.8 : 0.9)).toFixed(4)))),
+  default_sig: {"FOS":3.2,"JUN":2.8,"ARC":2.9,"EGR1":2.6,"BDNF":2.1,"CAMK2A":1.8,"NPAS4":2.5,"NR4A1":2.3,"HOMER1":1.7,"NPTX2":1.9,"GRIN2A":1.4,"CREB1":1.5,"SYN1":1.2,"GADD45B":2.0},
+  ieg_module: ["FOS","FOSB","FOSL1","FOSL2","JUN","JUNB","JUND","ARC","EGR1","EGR2","EGR3","NPAS4","NR4A1","NR4A2","NR4A3"]
+};
+
+const $=id=>document.getElementById(id);
+const sigBox = $('wb-sig');
+sigBox.value = Object.entries(DATA.default_sig).map(([g,v]) => `${g},${v}`).join('\n');
+
+/* ---------- workbench tab switching ---------- */
+function switchTab(paneId) {
+  document.querySelectorAll('.wb-tab').forEach(b => b.classList.toggle('active', b.dataset.pane === paneId));
+  document.querySelectorAll('.wb-pane').forEach(p => p.classList.toggle('active', p.id === paneId));
+  if (paneId === 'pane-visuals') {
+    renderScatter();
+    renderRadar($('wb-drug-select').value);
+  }
+  if (paneId === 'pane-3d') {
+    inspectDrug($('wb-drug-select').value);
+  }
+}
+$('wb-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.wb-tab');
+  if (btn) switchTab(btn.dataset.pane);
+});
+
+/* ---------- math helpers ---------- */
+function parseSignature(text) {
+  const map = new Map();
+  text.split(/\r?\n/).forEach(line => {
+    const parts = line.trim().split(/[,\t;\s]+/);
+    if (parts.length >= 2) {
+      const g = parts[0].toUpperCase();
+      const val = parseFloat(parts[1]);
+      if (g && !isNaN(val)) map.set(g, val);
+    }
+  });
+  return map;
+}
+
+function centeredCosine(a, b) {
+  const n = a.length;
+  let ma = 0, mb = 0;
+  for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+  ma /= n; mb /= n;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) {
+    const xa = a[i] - ma, xb = b[i] - mb;
+    num += xa * xb; da += xa * xa; db += xb * xb;
+  }
+  const denom = Math.sqrt(da * db);
+  return denom === 0 ? 0 : num / denom;
+}
+
+let lastResults = [];
+let lastKeptGenes = [];
+let lastQVec = [];
+
+function renderScatter() {
+  if (!window.Plotly || !lastResults.length) return;
+  const top = lastResults.slice(0, Math.min(25, lastResults.length));
+  Plotly.newPlot('plot-scatter', [{
+    x: top.map((_, i) => i + 1),
+    y: top.map(r => r.score),
+    text: top.map(r => r.drug),
+    mode: 'markers',
+    marker: {
+      size: top.map(r => Math.max(8, Math.abs(r.score) * 26)),
+      color: top.map(r => r.score),
+      colorscale: [[0, '#94a3b8'], [0.5, '#5790e6'], [1, '#0f2f63']],
+      showscale: false
+    },
+    hovertemplate: '<b>%{text}</b><br>Rank: %{x}<br>Cosine: %{y:.4f}<extra></extra>'
+  }], {
+    margin: { l: 48, r: 16, t: 16, b: 40 },
+    xaxis: { title: 'Rank' },
+    yaxis: { title: 'Centered Cosine' },
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: 'transparent'
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderRadar(drugName) {
+  if (!window.Plotly || !drugName) return;
+  $('admet-drug-label').textContent = `ADMET preview for ${drugName} (placeholder scores until RDKit/ADMETlab API is connected).`;
+  const cats = ['Absorption', 'Distribution', 'Metabolism', 'Excretion', 'Low Toxicity'];
+  const vals = [0.78, 0.65, 0.72, 0.60, 0.85];
+  Plotly.newPlot('plot-radar', [{
+    type: 'scatterpolar',
+    r: [...vals, vals[0]],
+    theta: [...cats, cats[0]],
+    fill: 'toself',
+    fillcolor: 'rgba(37,99,201,0.18)',
+    line: { color: '#2563c9', width: 2 },
+    name: drugName
+  }], {
+    polar: { radialaxis: { visible: true, range: [0, 1] } },
+    margin: { l: 38, r: 38, t: 24, b: 24 },
+    showlegend: false,
+    paper_bgcolor: 'transparent'
+  }, { responsive: true, displayModeBar: false });
+}
+
+function renderWaterfall(drugName) {
+  if (!window.Plotly || !drugName || !lastKeptGenes.length) return;
+  const dIdx = DATA.drugs.indexOf(drugName);
+  if (dIdx === -1) return;
+  const item = lastResults.find(r => r.drug === drugName);
+  if (!item || !item.dVec) return;
+
+  const n = lastQVec.length;
+  const ma = lastQVec.reduce((s, v) => s + v, 0) / n;
+  const mb = item.dVec.reduce((s, v) => s + v, 0) / n;
+  let da = 0, db = 0;
+  for (let i = 0; i < n; i++) {
+    da += (lastQVec[i] - ma) ** 2;
+    db += (item.dVec[i] - mb) ** 2;
+  }
+  const denom = Math.sqrt(da * db) || 1;
+  const contribs = lastKeptGenes.map((gene, i) => ({
+    gene,
+    val: ((lastQVec[i] - ma) * (item.dVec[i] - mb)) / denom
+  }));
+  contribs.sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
+  const top = contribs.slice(0, 12).reverse();
+
+  Plotly.newPlot('plot-waterfall', [{
+    type: 'waterfall',
+    orientation: 'h',
+    y: top.map(c => c.gene),
+    x: top.map(c => c.val),
+    measure: top.map(() => 'relative'),
+    increasing: { marker: { color: '#10b981' } },
+    decreasing: { marker: { color: '#ef4444' } }
+  }], {
+    margin: { l: 72, r: 16, t: 10, b: 38 },
+    xaxis: { title: 'Contribution to Cosine Similarity' },
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: 'transparent'
+  }, { responsive: true, displayModeBar: false });
+}
+
+function render3DMol(drugName) {
+  const container = $('mol-viewer');
+  if (!container || !drugName) return;
+  $('mol-label').textContent = `3D structure for ${drugName} from PubChem (drag to rotate, scroll to zoom).`;
+  container.innerHTML = '';
+  if (!window.$3Dmol) {
+    container.innerHTML = '<div style="padding:1.25rem;color:#64748b;font-size:.85rem">3Dmol.js failed to load. Check your internet connection.</div>';
+    return;
+  }
+  const cleanName = drugName.replace(/-/g, ' ');
+  const viewer = $3Dmol.createViewer(container, { backgroundColor: '#f8fafc' });
+  fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(cleanName)}/SDF?record_type=3d`)
+    .then(r => { if (!r.ok) throw new Error('not found'); return r.text(); })
+    .then(sdf => {
+      viewer.addModel(sdf, 'sdf');
+      viewer.setStyle({}, { stick: { radius: 0.18 }, sphere: { scale: 0.25 } });
+      viewer.zoomTo();
+      viewer.render();
+    })
+    .catch(() => {
+      container.innerHTML = `<div style="padding:1.25rem;color:#64748b;font-size:.85rem">No 3D conformer found on PubChem for <b>${drugName}</b>. Try selecting another candidate.</div>`;
+    });
+}
+
+function inspectDrug(drugName) {
+  if (!drugName) return;
+  $('wb-drug-select').value = drugName;
+  renderRadar(drugName);
+  renderWaterfall(drugName);
+  render3DMol(drugName);
+}
+
+function runRanker() {
+  const rawSig = parseSignature(sigBox.value);
+  const filterCirc = $('wb-circ').checked;
+  const nPerms = parseInt($('wb-perms').value, 10);
+  const iegSet = new Set(DATA.ieg_module);
+  const geneIndex = new Map(DATA.genes.map((g, i) => [g.toUpperCase(), i]));
+
+  const keptIdx = [];
+  const keptGenes = [];
+  const qVec = [];
+  let droppedCount = 0;
+
+  for (const [g, val] of rawSig.entries()) {
+    if (filterCirc && iegSet.has(g)) { droppedCount++; continue; }
+    if (!geneIndex.has(g)) { droppedCount++; continue; }
+    keptIdx.push(geneIndex.get(g));
+    keptGenes.push(g);
+    qVec.push(val);
+  }
+
+  lastKeptGenes = keptGenes;
+  lastQVec = qVec;
+  $('kpi-kept').textContent = keptIdx.length;
+  $('kpi-dropped').textContent = droppedCount;
+
+  if (keptIdx.length < 3) {
+    $('wb-status').textContent = "Need at least 3 overlapping non-IEG genes to compute centered cosine similarity.";
+    return;
+  }
+
+  const obsScores = DATA.drugs.map((drug, d) => {
+    const row = DATA.matrix[d];
+    const dVec = keptIdx.map(idx => row[idx]);
+    return { drug, score: centeredCosine(qVec, dVec), dVec };
+  });
+
+  const exceed = new Array(obsScores.length).fill(0);
+  const permVec = [...qVec];
+  for (let p = 0; p < nPerms; p++) {
+    for (let i = permVec.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const tmp = permVec[i]; permVec[i] = permVec[j]; permVec[j] = tmp;
+    }
+    for (let d = 0; d < obsScores.length; d++) {
+      const sc = centeredCosine(permVec, obsScores[d].dVec);
+      if (Math.abs(sc) >= Math.abs(obsScores[d].score)) exceed[d]++;
+    }
+  }
+
+  const rows = obsScores.map((item, idx) => ({
+    drug: item.drug,
+    score: item.score,
+    dVec: item.dVec,
+    pval: (exceed[idx] + 1) / (nPerms + 1)
+  }));
+
+  rows.sort((a, b) => b.score - a.score);
+  const m = rows.length;
+  const byP = [...rows].sort((a, b) => a.pval - b.pval);
+  let prevFdr = 1;
+  for (let i = m - 1; i >= 0; i--) {
+    const fdr = Math.min(prevFdr, (byP[i].pval * m) / (i + 1));
+    byP[i].fdr = Math.min(1, fdr);
+    prevFdr = byP[i].fdr;
+  }
+
+  lastResults = rows;
+  $('kpi-top').textContent = rows[0]?.drug || '—';
+  $('wb-status').textContent = `Scored ${rows.length} LINCS drugs across ${keptIdx.length} genes (${nPerms} null permutations) in browser.`;
+
+  const sel = $('wb-drug-select');
+  const prevDrug = sel.value;
+  sel.innerHTML = rows.map(r => `<option value="${r.drug}">${r.drug}</option>`).join('');
+  sel.value = rows.some(r => r.drug === prevDrug) ? prevDrug : (rows[0]?.drug || '');
+
+  $('wb-tbody').innerHTML = rows.map((r, i) => `
+    <tr data-drug="${r.drug}">
+      <td>${i + 1}</td>
+      <td class="fm">${r.drug}</td>
+      <td><span class="${r.score >= 0 ? 'badge-pos' : 'badge-neg'}">${r.score >= 0 ? '+' : ''}${r.score.toFixed(4)}</span></td>
+      <td>${r.pval.toFixed(4)}</td>
+      <td>${r.fdr.toFixed(4)}</td>
+    </tr>
+  `).join('');
+
+  if ($('pane-visuals').classList.contains('active')) { renderScatter(); renderRadar(sel.value); }
+  if ($('pane-3d').classList.contains('active')) { inspectDrug(sel.value); }
+}
+
+$('wb-tbody').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-drug]');
+  if (!tr) return;
+  const drug = tr.dataset.drug;
+  switchTab('pane-3d');
+  inspectDrug(drug);
+});
+$('wb-drug-select').onchange = e => {
+  renderRadar(e.target.value);
+  if ($('pane-3d').classList.contains('active')) inspectDrug(e.target.value);
+};
+$('wb-run').onclick = runRanker;
+$('wb-circ').onchange = runRanker;
+$('wb-file').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { sigBox.value = ev.target.result; runRanker(); };
+  reader.readAsText(file);
+};
+$('wb-download').onclick = () => {
+  if (!lastResults.length) return;
+  const csv = ["rank,drug,centered_cosine,perm_p,bh_fdr", ...lastResults.map((r, i) => `${i+1},"${r.drug}",${r.score.toFixed(6)},${r.pval.toFixed(6)},${r.fdr.toFixed(6)}`)].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fos_drug_rankings.csv';
+  a.click();
+  if (window.showToast) window.showToast('Exported fos_drug_rankings.csv', 'success');
+};
+$('wb-download-json').onclick = () => {
+  if (!lastResults.length) return;
+  const fairPayload = {
+    metadata: {
+      project: "fos-drug-ranker",
+      timestamp_utc: new Date().toISOString(),
+      circularity_filter: $('wb-circ').checked,
+      n_permutations: parseInt($('wb-perms').value, 10),
+      genes_scored: lastKeptGenes.length,
+      genes: lastKeptGenes
+    },
+    results: lastResults.map((r, i) => ({
+      rank: i + 1,
+      drug: r.drug,
+      centered_cosine: Number(r.score.toFixed(6)),
+      perm_p: Number(r.pval.toFixed(6)),
+      bh_fdr: Number(r.fdr.toFixed(6))
+    }))
+  };
+  const blob = new Blob([JSON.stringify(fairPayload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fos_drug_rankings_fair.json';
+  a.click();
+  if (window.showToast) window.showToast('Exported fos_drug_rankings_fair.json', 'success');
+};
+runRanker();
+
+/* ---------- layout & animations ---------- */
+const FONT_BASE=16,BASE_W=1920,COEF=.6666;
+function fit(){const r=((BASE_W-innerWidth)/BASE_W)*100*COEF;const s=FONT_BASE-(FONT_BASE*r)/100;
+  if(s>FONT_BASE)document.documentElement.style.fontSize=s+'px';else document.documentElement.style.removeProperty('font-size')}
+fit();addEventListener('resize',fit);
+
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile=()=>matchMedia('(max-width:768px)').matches;
+history.scrollRestoration='manual';scrollTo(0,0);
+
+const lenis=new Lenis({smoothWheel:true});
+(function raf(t){lenis.raf(t);requestAnimationFrame(raf)})(0);
+const html=document.documentElement;
+const lock=()=>{lenis.stop();html.classList.add('locked')};
+const unlock=()=>{html.classList.remove('locked');lenis.start()};
+
+const live=new Set();let last=performance.now();
+const S=el=>el._s||(el._s={x:0,y:0,scale:1,opacity:1,rotate:0,v:{},t:{},cfg:[200,26]});
+function paint(el){const s=el._s;el.style.transform=`translate(${s.x}px,${s.y}px) scale(${s.scale}) rotate(${s.rotate}deg)`;el.style.opacity=s.opacity}
+function setNow(el,o){const s=S(el);Object.assign(s,o);s.t={};s.v={};live.delete(el);paint(el)}
+function springTo(el,target,cfg,delay=0){
+  const go=()=>{const s=S(el);s.t={...target};s.cfg=cfg||s.cfg;live.add(el)};
+  delay?setTimeout(go,delay):go()}
+function parse(str){const o={};str.split(',').forEach(p=>{const[k,v]=p.split(':');if(k)o[k.trim()]=parseFloat(v)});return o}
+function tick(now){
+  const dt=Math.min(1/30,(now-last)/1000);last=now;
+  live.forEach(el=>{const s=el._s;let busy=false;const[k,f]=s.cfg;
+    for(const key in s.t){const v=s.v[key]||0;const nv=v+(-k*(s[key]-s.t[key])-f*v)*dt;s.v[key]=nv;s[key]+=nv*dt;
+      if(Math.abs(s[key]-s.t[key])<.001&&Math.abs(nv)<.001){s[key]=s.t[key];s.v[key]=0}else busy=true}
+    paint(el);if(!busy){live.delete(el)}});
+  par.forEach(p=>{const r=p.tg.getBoundingClientRect();const vh=innerHeight;
+    const pr=Math.min(1,Math.max(0,(vh-r.top)/(vh+r.height)));const v=p.from+(p.to-p.from)*pr;
+    p.el.style.transform=p.axis==='y'?`translateY(${v}${p.unit})`:`translateX(${v}${p.unit})`});
+  requestAnimationFrame(tick)}
+const par=[...document.querySelectorAll('[data-par]')].map(el=>({el,axis:el.dataset.par,from:+el.dataset.from,to:+el.dataset.to,unit:el.dataset.unit,tg:document.querySelector(el.dataset.target)||el}));
+requestAnimationFrame(tick);
+
+function buildLines(el,lines,{stagger=120,dur=950,delay=0,cls=''}={}){
+  el.innerHTML=lines.map((t,i)=>`<span class="cw line ${cls}"><span class="ci" style="--d:${dur}ms;--dl:${delay+i*stagger}ms">${t}</span></span>`).join('')}
+function buildWords(el,text,{stagger=140,dur=1100}={}){
+  el.innerHTML=text.split(' ').map((w,i)=>`<span class="cw"><span class="ci" style="--d:${dur}ms;--dl:${i*stagger}ms">${w}</span></span>`).join(' ')}
+document.querySelectorAll('[data-lines]').forEach(el=>buildLines(el,el.dataset.lines.split('|'),{stagger:+el.dataset.stagger||120,dur:+el.dataset.dur||950,delay:+el.dataset.delay||0}));
+document.querySelectorAll('[data-words]').forEach(el=>buildWords(el,el.dataset.words,{stagger:+el.dataset.stagger,dur:+el.dataset.dur}));
+
+const gatedWait=[];let ready=false;
+function reveal(el){
+  if(el.hasAttribute('data-inview')){const from=parse(el.dataset.from),cfg=el.dataset.cfg.split(',').map(Number);
+    const to={opacity:1,y:0,x:0,scale:1};const t={};for(const k in from)t[k]=to[k];
+    springTo(el,t,cfg,+el.dataset.delay||0)}
+  else el.classList.add('on')}
+document.querySelectorAll('[data-inview]').forEach(el=>{
+  const from=parse(el.dataset.from);setNow(el,from);el.style.opacity=from.opacity});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
+  if(e.target.hasAttribute('data-gated')&&!ready)gatedWait.push(e.target);else reveal(e.target)}),{threshold:.15});
+document.querySelectorAll('[data-lines],[data-words],[data-inview]').forEach(el=>{
+  if(reduced){el.classList.add('on')}
+  io.observe(el)});
+
+document.querySelectorAll('[data-hover]').forEach(el=>{
+  const to=parse(el.dataset.hover),cfg=el.dataset.cfg.split(',').map(Number);
+  const tg=el.dataset.targetSel?el.querySelector(el.dataset.targetSel):el;
+  const base={x:0,y:0,scale:1,rotate:0,opacity:1};const from={};for(const k in to)from[k]=base[k];
+  el.addEventListener('pointerenter',()=>{if(!mobile())springTo(tg,to,cfg)});
+  el.addEventListener('pointerleave',()=>{if(!mobile())springTo(tg,from,cfg)})});
+
+const bars=(n,seed)=>{let s='';for(let i=0;i<n;i++){const w=90-((i*37+seed*11)%55)-i*4;s+=`<rect x="14" y="${22+i*15}" width="${Math.max(18,w)}" height="7" rx="3.5" fill="${i<2?'#c2e029':'rgba(255,255,255,.75)'}" opacity="${1-i*.06}"/>`}return s};
+const ART={
+ sig:`<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice"><rect width="120" height="160" fill="#2563c9"/>${Array.from({length:26},(_,i)=>{const h=8+Math.abs(Math.sin(i*1.7)*i%46);const up=i%3!==0;return `<rect x="${8+i*4.2}" y="${up?72-h:72}" width="2.6" height="${h}" rx="1.3" fill="${up?'#c2e029':'#fff'}" opacity="${up?1:.7}"/>`}).join('')}<line x1="6" x2="114" y1="72" y2="72" stroke="#fff" opacity=".5" stroke-width=".6"/></svg>`,
+ map:`<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice"><rect width="120" height="160" fill="#0b6e97"/>${Array.from({length:9},(_,i)=>`<circle cx="26" cy="${18+i*13}" r="3" fill="#fff"/><circle cx="94" cy="${18+((i*5)%9)*13}" r="3" fill="${i%4===3?'#ffffff33':'#c2e029'}"/><path d="M26 ${18+i*13}C60 ${18+i*13} 60 ${18+((i*5)%9)*13} 94 ${18+((i*5)%9)*13}" stroke="#fff" stroke-opacity="${i%4===3?.15:.6}" fill="none" stroke-width=".8"/>`).join('')}</svg>`,
+ roc:`<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice"><rect width="120" height="160" fill="#0f2f63"/><path d="M18 120V30M18 120H104" stroke="#fff" stroke-opacity=".4" fill="none"/><path d="M18 120L104 30" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="M18 120C26 74 46 50 104 30" stroke="#c2e029" stroke-width="2" fill="none"/><circle cx="104" cy="30" r="3" fill="#c2e029"/></svg>`,
+ rank:`<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice"><rect width="120" height="160" fill="#2563c9"/>${bars(8,3)}</svg>`,
+ pill:`<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#5790e6"/><g transform="rotate(-35 28 28)"><rect x="10" y="21" width="36" height="14" rx="7" fill="#fff"/><path d="M28 21h13a7 7 0 0 1 0 14H28z" fill="#c2e029"/></g></svg>`,
+ shield:`<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#0b6e97"/><path d="M28 12 42 18v10c0 9-6 14-14 17-8-3-14-8-14-17V18z" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M21 28l5 5 9-10" fill="none" stroke="#c2e029" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+ chart:`<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#0f2f63"/><path d="M12 42V14M12 42h32" stroke="#fff" fill="none" opacity=".6"/><path d="M12 42C20 30 30 22 44 14" stroke="#c2e029" stroke-width="2.4" fill="none"/></svg>`
+};
+$('mem-pic').innerHTML=ART.rank;
+
+(function(){const c=$('net'),x=c.getContext('2d');let W,H,N=[];
+  function size(){const d=Math.min(2,devicePixelRatio||1);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+    N=Array.from({length:Math.round(W*H/16000)},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,a:Math.random()<.14,p:Math.random()*6}))}
+  size();addEventListener('resize',size);
+  function draw(t){x.clearRect(0,0,W,H);
+    N.forEach(n=>{if(!reduced){n.x+=n.vx;n.y+=n.vy;if(n.x<0||n.x>W)n.vx*=-1;if(n.y<0||n.y>H)n.vy*=-1}});
+    for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<150){x.strokeStyle=`rgba(${a.a&&b.a?'194,224,41':'120,165,235'},${(1-d/150)*(a.a||b.a?.5:.25)})`;x.lineWidth=.8;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}
+    N.forEach(n=>{const g=n.a?.55+.45*Math.sin(t/700+n.p):.6;x.fillStyle=n.a?`rgba(194,224,41,${g})`:'rgba(255,255,255,.55)';
+      x.beginPath();x.arc(n.x,n.y,n.a?3.4:1.8,0,6.283);x.fill();
+      if(n.a){x.fillStyle=`rgba(194,224,41,${g*.12})`;x.beginPath();x.arc(n.x,n.y,16,0,6.283);x.fill()}});
+    requestAnimationFrame(draw)}
+  requestAnimationFrame(draw)})();
+
+function dots(box,n,onPick){box.innerHTML='';for(let i=0;i<n;i++){const b=document.createElement('button');b.setAttribute('aria-label','Go to '+(i+1));b.innerHTML='<i></i>';b.onclick=()=>onPick(i);box.appendChild(b)}
+  return i=>[...box.children].forEach((b,k)=>b.setAttribute('aria-current',k===i))}
+
+const SL=[
+ {art:ART.pill,brand:'Step 01',title:'Circularity filter',cta:'Test in ranker'},
+ {art:ART.shield,brand:'Step 02',title:'Ortholog ledger',cta:'Test in ranker'},
+ {art:ART.chart,brand:'Step 04',title:'Memory enrichment',cta:'Test in ranker'}];
+let si=0,slideTimer;const card=$('slide-card');
+const setDots=dots($('sl-dots'),3,i=>{show(i);restart()});
+function fill(i){const s=SL[i];$('sl-thumb').innerHTML=s.art;$('sl-brand').textContent=s.brand;$('sl-title').textContent=s.title;$('sl-cta').textContent=s.cta+' →';setDots(i)}
+function show(i){springTo(card,{opacity:0,y:16,scale:.96},[210,24]);setTimeout(()=>{si=i;fill(si);springTo(card,{opacity:1,y:0,scale:1},[210,24])},260)}
+function restart(){clearInterval(slideTimer);slideTimer=setInterval(()=>show((si+1)%SL.length),3800)}
+fill(0);
+
+const TS=[
+ {h:['Signature','Filtered','Without','Circularity'],art:ART.sig,name:'Step 01',role:'Circularity filter'},
+ {h:['Mouse','Genes','Mapped','Human'],art:ART.map,name:'Step 02',role:'Ortholog mapping'},
+ {h:['Memory','Drugs','Tested','Honestly'],art:ART.roc,name:'Step 04',role:'Memory enrichment'}];
+let ti=0;const ghosts=[...document.querySelectorAll('.gw')];const coachArt=$('coach-art');
+const setTDots=dots($('t-dots'),3,i=>goT(i));
+function paintGhosts(i,first){ghosts.forEach((g,k)=>{g.classList.remove('on');g.innerHTML=`<span class="cw gline"><span class="ci" style="--d:700ms;--dl:${k*70}ms">${TS[i].h[k]}</span></span>`});
+  void document.body.offsetWidth;if(!first||trustSeen)ghosts.forEach(g=>g.classList.add('on'))}
+let trustSeen=false;
+function goT(i){ti=(i+TS.length)%TS.length;paintGhosts(ti);setTDots(ti);
+  springTo(coachArt,{opacity:0},[260,26]);setTimeout(()=>{coachArt.innerHTML=TS[ti].art;$('co-name').textContent=TS[ti].name;$('co-role').textContent=TS[ti].role;springTo(coachArt,{opacity:1},[260,26])},180)}
+$('t-prev').onclick=()=>goT(ti-1);$('t-next').onclick=()=>goT(ti+1);
+coachArt.innerHTML=TS[0].art;$('co-name').textContent=TS[0].name;$('co-role').textContent=TS[0].role;setTDots(0);paintGhosts(0,true);
+new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){trustSeen=true;ghosts.forEach(g=>g.classList.add('on'));o.disconnect()}},{threshold:.25}).observe($('trust'));
+
+const STEPS=[
+ ['01','Circularity filter','Remove FOS-defining genes and the immediate-early module so the ranking cannot rediscover its own input.'],
+ ['02','Ortholog mapping','Map mouse genes to human orthologs and report exactly which genes are lost.'],
+ ['03','Drug scoring','Centered cosine similarity against LINCS drug signatures, with permutation p-values and BH FDR.'],
+ ['04','Memory enrichment','Test whether drugs with published memory evidence rank above the rest, with AUROC and a bootstrap CI.']];
+$('steps').innerHTML=STEPS.map((s,i)=>`<li><a href="#workbench" data-nav><div class="row" data-inview data-from="opacity:0,y:26" data-delay="${i*90}" data-cfg="190,26">
+ <span class="n">${s[0]}</span><div class="t"><h3>${s[1]}</h3><p>${s[2]}</p></div>
+ <span class="go"><span class="arw" style="display:grid"><svg class="ico" viewBox="0 0 24 24"><use href="#arr"/></svg></span></span></div></a></li>`).join('');
+document.querySelectorAll('#steps li').forEach(li=>{const g=li.querySelector('.arw');setNow(g,{x:0,opacity:.55});
+  li.addEventListener('pointerenter',()=>{if(!mobile())springTo(g,{x:8,opacity:1},[300,20])});
+  li.addEventListener('pointerleave',()=>{if(!mobile())springTo(g,{x:0,opacity:.55},[300,20])});
+  const r=li.querySelector('.row');setNow(r,parse(r.dataset.from));io.observe(r)});
+
+const ST=[[String(DATA.drugs.length),'Candidate drugs'],[String(DATA.genes.length),'Library genes'],['153','LINCS signatures selected'],['4','Pipeline stages']];
+$('stats').innerHTML=ST.map((s,i)=>`<div class="stat" data-inview data-from="opacity:0,y:30" data-delay="${i*110}" data-cfg="180,24"><dt class="sr">${s[1]}</dt><dd>${s[0]}</dd><dd>${s[1]}</dd></div>`).join('');
+document.querySelectorAll('.stat').forEach(el=>{setNow(el,parse(el.dataset.from));io.observe(el)});
+
+const CAV=[
+ ['Most LINCS L1000 cell lines are non-neuronal, so transcriptional similarity may not transfer to dentate granule neurons or to memory function in vivo.','Scope','Cell-line mismatch'],
+ ['FOS-defining genes and the immediate-early module are removed before scoring, so the ranking cannot simply rediscover FOS.','Circularity','Filtered first'],
+ ['Genes that vanish in the mouse to human mapping are counted and listed, never silently dropped.','Orthologs','Loss is reported']];
+$('cav').innerHTML=CAV.map((c,i)=>`<li><figure class="tcard" data-inview data-from="opacity:0,y:40" data-delay="${i*120}" data-cfg="180,26"><div><div class="q">“</div><blockquote>${c[0]}</blockquote></div><figcaption><b class="fm">${c[1]}</b><span>${c[2]}</span></figcaption></figure></li>`).join('');
+document.querySelectorAll('.tcard').forEach(el=>{setNow(el,parse(el.dataset.from));io.observe(el);
+  el.addEventListener('pointerenter',()=>{if(!mobile())springTo(el,{y:-8},[300,22])});
+  el.addEventListener('pointerleave',()=>{if(!mobile())springTo(el,{y:0},[300,22])})});
+
+function go(hash){const t=document.querySelector(hash);if(t)lenis.scrollTo(t,{offset:0,duration:1.4})}
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-nav]');if(a&&a.getAttribute('href').startsWith('#')){e.preventDefault();go(a.getAttribute('href'))}});
+
+const menu=$('menu');
+function openMenu(){menu.classList.add('open');menu.setAttribute('aria-hidden','false');lock();
+  springTo($('menu-bd'),{opacity:1},[260,30]);setNow($('menu-pn'),{opacity:0,y:-24});springTo($('menu-pn'),{opacity:1,y:0},[220,28]);
+  [...$('menu-nav').children].forEach((a,i)=>{setNow(a,{opacity:0,y:28});springTo(a,{opacity:1,y:0},[200,26],120+i*70)})}
+function closeMenu(){springTo($('menu-bd'),{opacity:0},[260,30]);springTo($('menu-pn'),{opacity:0,y:-24},[220,28]);
+  menu.setAttribute('aria-hidden','true');setTimeout(()=>menu.classList.remove('open'),300);unlock()}
+setNow($('menu-bd'),{opacity:0});
+$('burger').onclick=openMenu;$('menu-x').onclick=closeMenu;$('menu-bd').onclick=closeMenu;
+$('menu-launch').onclick=e=>{e.preventDefault();closeMenu();setTimeout(()=>go('#workbench'),120)};
+$('menu-nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();closeMenu();setTimeout(()=>go(a.getAttribute('href')),120)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.classList.contains('open'))closeMenu()});
+
+const MIN=reduced?200:1000,MAX=2200,EXIT=reduced?0:750;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function tween(dur,delay,fn,done){let st;setTimeout(()=>{requestAnimationFrame(function f(n){st=st||n;const p=Math.min(1,(n-st)/dur);fn(ease(p));p<1?requestAnimationFrame(f):done&&done()})},delay)}
+lock();
+const ldBrand=$('ld-brand');setNow(ldBrand,{opacity:0,y:16});springTo(ldBrand,{opacity:1,y:0},[200,22]);
+tween(MIN-120,120,p=>$('ld-fill').style.transform=`scaleX(${p})`);
+let started=false;
+function finish(){if(started)return;started=true;
+  setTimeout(()=>{ready=true;unlock();
+    gatedWait.splice(0).forEach(reveal);
+    document.querySelectorAll('[data-gated]').forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)reveal(el)});
+    restart();
+    const L=$('loader');
+    if(EXIT){tween(EXIT,0,p=>L.style.transform=`translateY(${-105*p}%)`,()=>L.remove())}else L.remove()},MIN)}
+if(document.readyState==='complete')finish();else addEventListener('load',finish);
+setTimeout(finish,MAX);
+
+/* ---------- added UX suite: FastAPI Connector + Status Pill + Toasts + Command Palette ---------- */
+(() => {
+  const API_BASE = "http://127.0.0.1:8000";
+  const GITHUB_URL = "https://github.com/M-Helmy-Bioinformatics";
+
+  function showToast(message, type = "info", duration = 3000) {
+    const container = $('toastContainer');
+    const el = document.createElement('div');
+    el.className = `fdr-toast ${type}`;
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.2s ease';
+      setTimeout(() => el.remove(), 220);
+    }, duration);
+  }
+  window.showToast = showToast;
+
+  // Live API Health Pill
+  const dot = $('apiStatusDot');
+  const statusText = $('apiStatusText');
+  let lastOnline = null;
+  async function pingApi() {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1800);
+      const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
+      clearTimeout(timeout);
+      const online = res.ok;
+      dot.classList.toggle('online', online);
+      statusText.textContent = online ? 'API Live' : 'Standalone Mode';
+      if (lastOnline === false && online) showToast('FastAPI backend connected', 'success');
+      lastOnline = online;
+    } catch {
+      dot.classList.remove('online');
+      statusText.textContent = 'Standalone Mode';
+      lastOnline = false;
+    }
+  }
+  pingApi();
+  setInterval(pingApi, 5000);
+
+  // Full Python Pipeline Runner (POST /jobs/rank + Poll /jobs/{id})
+  const pyBtn = $('runPythonBtn');
+  if (pyBtn) {
+    pyBtn.addEventListener('click', async () => {
+      const file = $('wb-file').files[0];
+      if (!file) {
+        showToast('Upload a CSV (e.g. data/real_full_signature.csv) first.', 'error');
+        return;
+      }
+      pyBtn.disabled = true;
+      const startTime = performance.now();
+      const timer = setInterval(() => {
+        const s = ((performance.now() - startTime) / 1000).toFixed(1);
+        $('wb-status').textContent = `Running full Python pipeline... ${s}s`;
+      }, 100);
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const startRes = await fetch(`${API_BASE}/jobs/rank`, { method: 'POST', body: formData });
+        if (!startRes.ok) throw new Error(`API returned ${startRes.status}`);
+        const { job_id } = await startRes.json();
+        showToast(`Job queued (${job_id})`, 'info');
+
+        while (true) {
+          await new Promise(r => setTimeout(r, 800));
+          const pollRes = await fetch(`${API_BASE}/jobs/${job_id}`);
+          if (!pollRes.ok) throw new Error(`Polling failed (${pollRes.status})`);
+          const data = await pollRes.json();
+          if (data.status === 'completed' || data.status === 'done') {
+            const rows = (data.results || data.data || []).map(r => ({
+              drug: r.drug ?? r.compound ?? r.name ?? '—',
+              score: Number(r.score ?? r.centered_cosine ?? 0),
+              pval: Number(r.p_value ?? r.perm_p ?? 1),
+              fdr: Number(r.fdr ?? r.bh_fdr ?? 1),
+              dVec: null
+            }));
+            lastResults = rows;
+            $('kpi-top').textContent = rows[0]?.drug || '—';
+            $('wb-tbody').innerHTML = rows.map((r, i) => `
+              <tr data-drug="${r.drug}">
+                <td>${i + 1}</td>
+                <td class="fm">${r.drug}</td>
+                <td><span class="${r.score >= 0 ? 'badge-pos' : 'badge-neg'}">${r.score >= 0 ? '+' : ''}${r.score.toFixed(4)}</span></td>
+                <td>${r.pval.toFixed(4)}</td>
+                <td>${r.fdr.toFixed(4)}</td>
+              </tr>
+            `).join('');
+            const sel = $('wb-drug-select');
+            sel.innerHTML = rows.map(r => `<option value="${r.drug}">${r.drug}</option>`).join('');
+            if ($('pane-visuals').classList.contains('active')) { renderScatter(); renderRadar(sel.value); }
+            const total = ((performance.now() - startTime) / 1000).toFixed(2);
+            $('wb-status').textContent = `Python pipeline completed ${rows.length} drugs in ${total}s.`;
+            showToast(`Ranked ${rows.length} drugs in ${total}s`, 'success');
+            break;
+          } else if (data.status === 'failed' || data.status === 'error') {
+            throw new Error(data.error || 'Backend job failed');
+          }
+        }
+      } catch (err) {
+        $('wb-status').textContent = `Backend error: ${err.message}`;
+        showToast(err.message, 'error', 4500);
+      } finally {
+        clearInterval(timer);
+        pyBtn.disabled = false;
+      }
+    });
+  }
+
+  // Copy Top 10 Markdown Summary
+  async function copyMarkdownSummary() {
+    if (!lastResults.length) return showToast('No rankings to copy yet.', 'error');
+    const lines = [
+      '| Rank | Drug | Centered Cosine | Perm p-value | BH FDR |',
+      '| --- | --- | --- | --- | --- |',
+      ...lastResults.slice(0, 10).map((r, i) =>
+        `| ${i + 1} | ${r.drug} | ${r.score.toFixed(4)} | ${r.pval.toFixed(4)} | ${r.fdr.toFixed(4)} |`
+      )
+    ];
+    await navigator.clipboard.writeText(lines.join('\n'));
+    showToast('Top 10 Markdown table copied!', 'success');
+  }
+
+  // Command Palette (Ctrl+K / Cmd+K)
+  const backdrop = $('cmdPaletteBackdrop');
+  const cmdInput = $('cmdPaletteInput');
+  const cmdList = $('cmdPaletteList');
+  const commands = [
+    { label: 'Run Full Python Pipeline', hint: 'FastAPI', action: () => pyBtn?.click() },
+    { label: 'Recompute In-Browser Ranking', hint: 'Standalone', action: runRanker },
+    { label: 'Download Ranked CSV', hint: 'Export', action: () => $('wb-download')?.click() },
+    { label: 'Download FAIR JSON', hint: 'Export', action: () => $('wb-download-json')?.click() },
+    { label: 'Copy Top 10 as Markdown', hint: 'Clipboard', action: copyMarkdownSummary },
+    { label: 'Check Backend Health', hint: 'Ping /health', action: () => { pingApi(); showToast('Checked FastAPI status', 'info'); } },
+    { label: 'Jump to Live Ranker', hint: 'Nav', action: () => go('#workbench') },
+    { label: 'Open GitHub (@M-Helmy-Bioinformatics)', hint: 'External', action: () => window.open(GITHUB_URL, '_blank') }
+  ];
+
+  function renderCommands(filter = '') {
+    const q = filter.toLowerCase().trim();
+    cmdList.innerHTML = '';
+    commands.filter(c => c.label.toLowerCase().includes(q)).forEach(cmd => {
+      const btn = document.createElement('button');
+      btn.className = 'cmd-item';
+      btn.innerHTML = `<span>${cmd.label}</span><span class="cmd-hint">${cmd.hint}</span>`;
+      btn.onclick = () => { closePalette(); cmd.action(); };
+      cmdList.appendChild(btn);
+    });
+  }
+  function openPalette() {
+    backdrop.classList.add('open');
+    cmdInput.value = '';
+    renderCommands();
+    setTimeout(() => cmdInput.focus(), 10);
+  }
+  function closePalette() { backdrop.classList.remove('open'); }
+
+  $('apiStatusPill').addEventListener('click', openPalette);
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) closePalette(); });
+  cmdInput.addEventListener('input', () => renderCommands(cmdInput.value));
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      backdrop.classList.contains('open') ? closePalette() : openPalette();
+    } else if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+      closePalette();
+    }
+  });
+})();
+</script>
+</body>
+</html>
